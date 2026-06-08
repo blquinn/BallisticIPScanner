@@ -1,6 +1,10 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Linq;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -23,8 +27,10 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
 
     // Constructor injection keeps the engine swappable (e.g. a future raw-packet engine).
 
+    private static readonly (string Range, string Hint) _detected = DetectLocal();
+
     [ObservableProperty]
-    public partial string Range { get; set; } = "192.168.1.0/24";
+    public partial string Range { get; set; } = _detected.Range;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartScanCommand))]
@@ -32,7 +38,7 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
     public partial bool IsScanning { get; set; }
 
     [ObservableProperty]
-    public partial string? StatusMessage { get; set; }
+    public partial string? StatusMessage { get; set; } = _detected.Hint;
 
     [ObservableProperty]
     public partial string ElapsedTime { get; set; } = "";
@@ -113,5 +119,35 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
     {
         _cts?.Cancel();
         StatusMessage = "Cancelling…";
+    }
+
+    private static (string Range, string Hint) DetectLocal()
+    {
+        const string fallbackRange = "192.168.1.0/24";
+        try
+        {
+            var (iface, unicast) = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up
+                         && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses
+                    .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork
+                             && !IPAddress.IsLoopback(a.Address))
+                    .Select(a => (n, a)))
+                .FirstOrDefault();
+
+            if (unicast is null)
+                return (fallbackRange, "No active network interface detected");
+
+            int prefix = unicast.PrefixLength;
+            var bytes = unicast.Address.GetAddressBytes();
+            uint mask = prefix == 0 ? 0u : 0xFFFFFFFFu << (32 - prefix);
+            uint network = (((uint)bytes[0] << 24) | ((uint)bytes[1] << 16) | ((uint)bytes[2] << 8) | bytes[3]) & mask;
+            var range = $"{(network >> 24) & 0xFF}.{(network >> 16) & 0xFF}.{(network >> 8) & 0xFF}.{network & 0xFF}/{prefix}";
+            return (range, $"Detected subnet via {iface.Name}: {range}");
+        }
+        catch
+        {
+            return (fallbackRange, "Could not detect local network interface");
+        }
     }
 }
