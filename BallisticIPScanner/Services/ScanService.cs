@@ -121,7 +121,9 @@ public sealed class ScanService : IScanService
         try
         {
             using var ping = new Ping();
-            var reply = await ping.SendPingAsync(ip, PingTimeoutMs).ConfigureAwait(false);
+            var reply = await ping
+                .SendPingAsync(ip, TimeSpan.FromMilliseconds(PingTimeoutMs), cancellationToken: ct)
+                .ConfigureAwait(false);
             return reply.Status == IPStatus.Success ? reply.RoundtripTime : null;
         }
         catch (PingException)
