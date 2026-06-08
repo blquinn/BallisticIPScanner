@@ -15,8 +15,8 @@ public class IpRangeParserTests
         Assert.True(ok);
         Assert.Null(error);
         Assert.Equal(254, addrs.Count);
-        Assert.Equal(IPAddress.Parse("192.168.1.1"), addrs.First());
-        Assert.Equal(IPAddress.Parse("192.168.1.254"), addrs.Last());
+        Assert.Equal(IPAddress.Parse("192.168.1.1"), addrs[0]);
+        Assert.Equal(IPAddress.Parse("192.168.1.254"), addrs[addrs.Count - 1]);
         Assert.DoesNotContain(IPAddress.Parse("192.168.1.0"), addrs);   // network
         Assert.DoesNotContain(IPAddress.Parse("192.168.1.255"), addrs); // broadcast
     }
@@ -27,7 +27,7 @@ public class IpRangeParserTests
         var ok = IpRangeParser.TryParse("10.0.0.0/30", out var addrs, out _);
 
         Assert.True(ok);
-        Assert.Equal(new[] { IPAddress.Parse("10.0.0.1"), IPAddress.Parse("10.0.0.2") }, addrs);
+        Assert.Equal([IPAddress.Parse("10.0.0.1"), IPAddress.Parse("10.0.0.2")], addrs);
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public class IpRangeParserTests
         Assert.Equal(2, p31.Count);
 
         Assert.True(IpRangeParser.TryParse("10.0.0.5/32", out var p32, out _));
-        Assert.Equal(new[] { IPAddress.Parse("10.0.0.5") }, p32);
+        Assert.Equal([IPAddress.Parse("10.0.0.5")], p32);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class IpRangeParserTests
 
         Assert.True(ok);
         Assert.Equal(254, addrs.Count);
-        Assert.Equal(IPAddress.Parse("192.168.1.1"), addrs.First());
+        Assert.Equal(IPAddress.Parse("192.168.1.1"), addrs[0]);
     }
 
     [Fact]
@@ -58,8 +58,8 @@ public class IpRangeParserTests
 
         Assert.True(ok);
         Assert.Equal(10, addrs.Count);
-        Assert.Equal(IPAddress.Parse("192.168.1.1"), addrs.First());
-        Assert.Equal(IPAddress.Parse("192.168.1.10"), addrs.Last());
+        Assert.Equal(IPAddress.Parse("192.168.1.1"), addrs[0]);
+        Assert.Equal(IPAddress.Parse("192.168.1.10"), addrs[addrs.Count - 1]);
     }
 
     [Fact]
@@ -69,13 +69,12 @@ public class IpRangeParserTests
 
         Assert.True(ok);
         Assert.Equal(
-            new[]
-            {
+            [
                 IPAddress.Parse("192.168.1.254"),
                 IPAddress.Parse("192.168.1.255"),
                 IPAddress.Parse("192.168.2.0"),
                 IPAddress.Parse("192.168.2.1"),
-            },
+            ],
             addrs);
     }
 
@@ -85,7 +84,7 @@ public class IpRangeParserTests
         var ok = IpRangeParser.TryParse("  10.0.0.5  ", out var addrs, out _);
 
         Assert.True(ok);
-        Assert.Equal(new[] { IPAddress.Parse("10.0.0.5") }, addrs);
+        Assert.Equal([IPAddress.Parse("10.0.0.5")], addrs);
     }
 
     [Theory]

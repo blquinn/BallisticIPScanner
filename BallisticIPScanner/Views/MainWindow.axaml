@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:BallisticIPScanner.ViewModels"
+        xmlns:views="using:BallisticIPScanner.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
@@ -15,63 +16,95 @@
         <vm:MainWindowViewModel/>
     </Design.DataContext>
 
-    <DockPanel Margin="12">
+    <Grid>
 
-        <!-- Input row -->
-        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
-            <TextBox Grid.Column="0"
-                     Text="{Binding Range}"
-                     PlaceholderText="e.g. 192.168.1.0/24  or  192.168.1.1-192.168.1.254"
-                     VerticalContentAlignment="Center">
-                <TextBox.KeyBindings>
-                    <KeyBinding Gesture="Return" Command="{Binding StartScanCommand}"/>
-                </TextBox.KeyBindings>
-            </TextBox>
-            <Button Grid.Column="1"
-                    Content="Scan"
-                    Margin="8,0,0,0"
-                    Command="{Binding StartScanCommand}"/>
-            <Button Grid.Column="2"
-                    Content="Cancel"
-                    Margin="8,0,0,0"
-                    Command="{Binding CancelScanCommand}"/>
+        <!-- Main content — pointer events naturally blocked by the overlay when it's visible -->
+        <DockPanel Margin="12">
+
+            <!-- Input row -->
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,8">
+                <TextBox Grid.Column="0"
+                         Text="{Binding Range}"
+                         PlaceholderText="e.g. 192.168.1.0/24  or  192.168.1.1-192.168.1.254"
+                         VerticalContentAlignment="Center">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Return" Command="{Binding StartScanCommand}"/>
+                    </TextBox.KeyBindings>
+                </TextBox>
+                <Button Grid.Column="1"
+                        Content="Scan"
+                        Margin="8,0,0,0"
+                        Command="{Binding StartScanCommand}"/>
+                <Button Grid.Column="2"
+                        Content="Cancel"
+                        Margin="8,0,0,0"
+                        Command="{Binding CancelScanCommand}"/>
+                <Button Grid.Column="3"
+                        Content="Settings…"
+                        Margin="8,0,0,0"
+                        Command="{Binding OpenSettingsCommand}"/>
+            </Grid>
+
+            <!-- Status / progress row -->
+            <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,8,0,0">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding StatusMessage}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+                <ProgressBar Grid.Column="1"
+                             Width="160"
+                             Margin="8,0,0,0"
+                             Minimum="0"
+                             Maximum="{Binding ScanTotal}"
+                             Value="{Binding ScanProgress}"
+                             IsVisible="{Binding IsScanning}"/>
+                <TextBlock Grid.Column="2"
+                           Text="{Binding ElapsedTime}"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0"
+                           IsVisible="{Binding ElapsedTime, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </Grid>
+
+            <!-- Results -->
+            <DataGrid ItemsSource="{Binding Results}"
+                      IsReadOnly="True"
+                      CanUserSortColumns="True"
+                      CanUserResizeColumns="True"
+                      GridLinesVisibility="Horizontal"
+                      AutoGenerateColumns="False">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="IP Address" Binding="{Binding IpDisplay}" Width="160"/>
+                    <DataGridTextColumn Header="Hostname" Binding="{Binding HostName}" Width="2*"/>
+                    <DataGridTextColumn Header="Ping (ms)" Binding="{Binding PingMs}" Width="100"/>
+                    <DataGridTextColumn Header="Open Ports" Binding="{Binding OpenPorts}" Width="3*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+        </DockPanel>
+
+        <!-- Settings modal overlay — sits above main content, captures all pointer events -->
+        <Grid IsVisible="{Binding IsSettingsOpen}"
+              Background="#80000000"
+              PointerPressed="OnOverlayPointerPressed">
+            <Border Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                    CornerRadius="8"
+                    Padding="28,24"
+                    Margin="48"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    MinWidth="420"
+                    MaxWidth="560"
+                    PointerPressed="OnCardPointerPressed">
+                <StackPanel Spacing="0">
+                    <TextBlock Text="Settings"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,16"/>
+                    <views:SettingsWindow DataContext="{Binding SettingsVm}"/>
+                </StackPanel>
+            </Border>
         </Grid>
 
-        <!-- Status / progress row -->
-        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,8,0,0">
-            <TextBlock Grid.Column="0"
-                       Text="{Binding StatusMessage}"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis"/>
-            <ProgressBar Grid.Column="1"
-                         Width="160"
-                         Margin="8,0,0,0"
-                         Minimum="0"
-                         Maximum="{Binding ScanTotal}"
-                         Value="{Binding ScanProgress}"
-                         IsVisible="{Binding IsScanning}"/>
-            <TextBlock Grid.Column="2"
-                       Text="{Binding ElapsedTime}"
-                       VerticalAlignment="Center"
-                       Margin="12,0,0,0"
-                       IsVisible="{Binding ElapsedTime, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-        </Grid>
-
-        <!-- Results -->
-        <DataGrid ItemsSource="{Binding Results}"
-                  IsReadOnly="True"
-                  CanUserSortColumns="True"
-                  CanUserResizeColumns="True"
-                  GridLinesVisibility="Horizontal"
-                  AutoGenerateColumns="False">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="IP Address" Binding="{Binding IpDisplay}" Width="160"/>
-                <DataGridTextColumn Header="Hostname" Binding="{Binding HostName}" Width="2*"/>
-                <DataGridTextColumn Header="Ping (ms)" Binding="{Binding PingMs}" Width="100"/>
-                <DataGridTextColumn Header="Open Ports" Binding="{Binding OpenPorts}" Width="3*"/>
-            </DataGrid.Columns>
-        </DataGrid>
-
-    </DockPanel>
+    </Grid>
 
 </Window>

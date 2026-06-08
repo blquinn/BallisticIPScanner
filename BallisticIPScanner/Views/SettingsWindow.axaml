@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:BallisticIPScanner.ViewModels"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="440" d:DesignHeight="300"
+             x:Class="BallisticIPScanner.Views.SettingsWindow"
+             x:DataType="vm:SettingsWindowViewModel">
+
+    <Design.DataContext>
+        <vm:SettingsWindowViewModel/>
+    </Design.DataContext>
+
+    <StackPanel Spacing="12">
+
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="10">
+
+            <!-- Concurrency -->
+            <TextBlock Grid.Row="0" Grid.Column="0"
+                       Text="Concurrency:"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0"/>
+            <TextBox Grid.Row="0" Grid.Column="1"
+                     Text="{Binding ConcurrencyText}"
+                     ToolTip.Tip="Maximum simultaneous network probes (e.g. 256)"/>
+
+            <!-- Ping timeout -->
+            <TextBlock Grid.Row="1" Grid.Column="0"
+                       Text="Ping timeout (ms):"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0"/>
+            <TextBox Grid.Row="1" Grid.Column="1"
+                     Text="{Binding PingTimeoutText}"
+                     ToolTip.Tip="ICMP echo reply timeout in milliseconds (e.g. 1000)"/>
+
+            <!-- Port connect timeout -->
+            <TextBlock Grid.Row="2" Grid.Column="0"
+                       Text="Port timeout (ms):"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0"/>
+            <TextBox Grid.Row="2" Grid.Column="1"
+                     Text="{Binding PortTimeoutText}"
+                     ToolTip.Tip="TCP connect timeout per port in milliseconds (e.g. 1000)"/>
+
+            <!-- Ports -->
+            <TextBlock Grid.Row="3" Grid.Column="0"
+                       Text="Ports:"
+                       VerticalAlignment="Top"
+                       Margin="0,4,12,0"/>
+            <StackPanel Grid.Row="3" Grid.Column="1" Spacing="4">
+                <TextBox Text="{Binding PortsText}"
+                         ToolTip.Tip="Comma-separated ports or ranges, e.g. 22, 80, 100-200, 443"/>
+                <Button Content="Reset to defaults"
+                        HorizontalAlignment="Left"
+                        Command="{Binding ResetPortsCommand}"/>
+            </StackPanel>
+
+        </Grid>
+
+        <!-- Validation message -->
+        <TextBlock Text="{Binding ValidationMessage}"
+                   Foreground="OrangeRed"
+                   TextWrapping="Wrap"
+                   IsVisible="{Binding ValidationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+        <!-- OK / Cancel -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="OK" MinWidth="80" Command="{Binding SaveCommand}"/>
+            <Button Content="Cancel" MinWidth="80" Command="{Binding CancelCommand}"/>
+        </StackPanel>
+
+    </StackPanel>
+
+</UserControl>

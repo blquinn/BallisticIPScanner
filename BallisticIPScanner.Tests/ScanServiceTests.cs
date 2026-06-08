@@ -13,9 +13,9 @@ namespace BallisticIPScanner.Tests;
 
 public class ScanServiceTests
 {
-    private static async Task<HostResult?> ScanSingleAsync(IScanService svc, IPAddress ip, CancellationToken ct = default)
+    private static async Task<HostResult?> ScanSingleAsync(ScanService svc, IPAddress ip, CancellationToken ct = default)
     {
-        var request = new ScanRequest { Targets = new[] { ip } };
+        var request = new ScanRequest { Targets = [ip] };
         HostResult? last = null;
         await foreach (var host in svc.ScanAsync(request, ct))
             last = host;
@@ -28,7 +28,7 @@ public class ScanServiceTests
         // Bind a listener to the first common port we can grab on loopback.
         TcpListener? listener = null;
         int boundPort = 0;
-        foreach (var port in ScanService.CommonPorts)
+        foreach (var port in ScanSettings.DefaultPorts)
         {
             try
             {

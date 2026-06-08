@@ -18,7 +18,7 @@ public static class IpRangeParser
 
     public static bool TryParse(string? input, out IReadOnlyList<IPAddress> addresses, out string? error)
     {
-        addresses = Array.Empty<IPAddress>();
+        addresses = [];
         error = null;
 
         input = input?.Trim() ?? "";
@@ -60,7 +60,7 @@ public static class IpRangeParser
 
     private static List<IPAddress> ParseSingle(string input)
     {
-        return new List<IPAddress> { ParseV4(input) };
+        return [ParseV4(input)];
     }
 
     private static List<IPAddress> ParseRange(string input)
@@ -128,12 +128,12 @@ public static class IpRangeParser
 
     private static IPAddress FromUInt32(uint v)
     {
-        return new IPAddress(new[]
-        {
+        return new IPAddress(
+        [
             (byte)(v >> 24),
             (byte)(v >> 16),
             (byte)(v >> 8),
             (byte)v
-        });
+        ]);
     }
 }

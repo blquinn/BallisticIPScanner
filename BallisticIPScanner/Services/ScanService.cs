@@ -16,35 +16,26 @@ namespace BallisticIPScanner.Services;
 /// Connect-scan engine built purely on System.Net.Sockets / NetworkInformation —
 /// no raw sockets, no admin/root, fully cross-platform. The single shared semaphore
 /// caps the total number of in-flight network probes (pings + port connects + reverse
-/// DNS, across every host) at <see cref="MaxConcurrency"/>.
+/// DNS, across every host) at <see cref="ScanSettings.MaxConcurrency"/>.
 /// </summary>
 public sealed class ScanService : IScanService
 {
-    // Single hard-coded knob — trivial to change later. Caps the total number of
-    // in-flight network probes (pings + port connects + reverse DNS) across the whole
-    // scan. The practical ceiling is the ephemeral-port range (~28k) and TIME_WAIT
-    // churn, not file descriptors, so a few hundred is comfortable.
-    private const int MaxConcurrency = 512;
-
-    private const int PingTimeoutMs = 1000;
-    private const int PortTimeoutMs = 1000;
-
-    // Common ports, kept in one place so the list is easy to grow.
-    // internal so the test project can assert detection against a known port.
-    internal static readonly int[] CommonPorts =
-    {
-        21, 22, 23, 25, 53, 80, 110, 135, 139, 143, 443, 445,
-        587, 993, 995, 1433, 3306, 3389, 5432, 5900, 8080, 8443
-    };
-
-    // One semaphore shared across the whole scan == one global concurrency ceiling.
-    private readonly SemaphoreSlim _gate = new(MaxConcurrency, MaxConcurrency);
-
     public async IAsyncEnumerable<HostResult> ScanAsync(
         ScanRequest request,
         [EnumeratorCancellation] CancellationToken ct,
         IProgress<int>? progress = null)
     {
+        var settings = request.Settings;
+
+        // Guard against nonsensical values before creating the semaphore.
+        int concurrency = settings.MaxConcurrency > 0
+            ? settings.MaxConcurrency
+            : ScanSettings.DefaultMaxConcurrency;
+
+        // One semaphore shared across the whole scan == one global concurrency ceiling.
+        // Created per-scan so each call is independently tuneable.
+        using var gate = new SemaphoreSlim(concurrency, concurrency);
+
         // Hosts are probed concurrently; finished (reachable) hosts are pushed onto a
         // channel so they stream out in completion order rather than range order.
         var channel = Channel.CreateUnbounded<HostResult>(new UnboundedChannelOptions
@@ -57,7 +48,7 @@ public sealed class ScanService : IScanService
             try
             {
                 var hostTasks = request.Targets
-                    .Select(ip => ScanHostAsync(ip, channel.Writer, progress, ct));
+                    .Select(ip => ScanHostAsync(ip, settings, gate, channel.Writer, progress, ct));
                 await Task.WhenAll(hostTasks).ConfigureAwait(false);
             }
             finally
@@ -81,15 +72,21 @@ public sealed class ScanService : IScanService
         }
     }
 
-    private async Task ScanHostAsync(IPAddress ip, ChannelWriter<HostResult> writer, IProgress<int>? progress, CancellationToken ct)
+    private static async Task ScanHostAsync(
+        IPAddress ip,
+        ScanSettings settings,
+        SemaphoreSlim gate,
+        ChannelWriter<HostResult> writer,
+        IProgress<int>? progress,
+        CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 
         // Kick off ping and every port probe together; the shared gate keeps the real
         // concurrency bounded regardless of how many we launch here.
-        var pingTask = PingAsync(ip, ct);
-        var portTasks = CommonPorts
-            .Select(async port => (port, open: await CheckPortAsync(ip, port, ct).ConfigureAwait(false)))
+        var pingTask = PingAsync(ip, settings, gate, ct);
+        var portTasks = settings.Ports
+            .Select(async port => (port, open: await CheckPortAsync(ip, port, settings, gate, ct).ConfigureAwait(false)))
             .ToArray();
 
         var pingMs = await pingTask.ConfigureAwait(false);
@@ -105,7 +102,7 @@ public sealed class ScanService : IScanService
             return; // dead hosts are not reported
         }
 
-        var hostName = await ReverseDnsAsync(ip, ct).ConfigureAwait(false);
+        var hostName = await ReverseDnsAsync(ip, gate, ct).ConfigureAwait(false);
 
         var result = new HostResult
         {
@@ -120,14 +117,18 @@ public sealed class ScanService : IScanService
         progress?.Report(1);
     }
 
-    private async Task<long?> PingAsync(IPAddress ip, CancellationToken ct)
+    private static async Task<long?> PingAsync(
+        IPAddress ip,
+        ScanSettings settings,
+        SemaphoreSlim gate,
+        CancellationToken ct)
     {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             using var ping = new Ping();
             var reply = await ping
-                .SendPingAsync(ip, TimeSpan.FromMilliseconds(PingTimeoutMs), cancellationToken: ct)
+                .SendPingAsync(ip, TimeSpan.FromMilliseconds(settings.PingTimeoutMs), cancellationToken: ct)
                 .ConfigureAwait(false);
             return reply.Status == IPStatus.Success ? reply.RoundtripTime : null;
         }
@@ -138,19 +139,24 @@ public sealed class ScanService : IScanService
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 
-    private async Task<bool> CheckPortAsync(IPAddress ip, int port, CancellationToken ct)
+    private static async Task<bool> CheckPortAsync(
+        IPAddress ip,
+        int port,
+        ScanSettings settings,
+        SemaphoreSlim gate,
+        CancellationToken ct)
     {
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             // ConnectAsync has no built-in timeout: bound it with a linked CTS that fires
             // after PortTimeoutMs, and always dispose the socket in the finally.
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(PortTimeoutMs);
+            timeoutCts.CancelAfter(settings.PortTimeoutMs);
 
             using var client = new TcpClient();
             try
@@ -173,16 +179,19 @@ public sealed class ScanService : IScanService
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 
-    private async Task<string?> ReverseDnsAsync(IPAddress ip, CancellationToken ct)
+    private static async Task<string?> ReverseDnsAsync(
+        IPAddress ip,
+        SemaphoreSlim gate,
+        CancellationToken ct)
     {
         // The IPAddress overload of GetHostEntryAsync takes no CancellationToken; the gate
         // (WaitAsync honours ct) plus reverse DNS only running for already-alive hosts keeps
         // this from holding up cancellation noticeably.
-        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var entry = await Dns.GetHostEntryAsync(ip).ConfigureAwait(false);
@@ -194,7 +203,7 @@ public sealed class ScanService : IScanService
         }
         finally
         {
-            _gate.Release();
+            gate.Release();
         }
     }
 }

@@ -49,7 +49,27 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
     [ObservableProperty]
     public partial int ScanProgress { get; set; }
 
-    public ObservableCollection<HostResult> Results { get; } = new();
+    public ObservableCollection<HostResult> Results { get; } = [];
+
+    /// <summary>Current scan settings; updated whenever the user saves the Settings panel.</summary>
+    public ScanSettings Settings { get; set; } = new();
+
+    [ObservableProperty]
+    public partial bool IsSettingsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial SettingsWindowViewModel? SettingsVm { get; set; }
+
+    [RelayCommand]
+    private void OpenSettings()
+    {
+        SettingsVm = new SettingsWindowViewModel(Settings, result =>
+        {
+            if (result is not null) Settings = result;
+            IsSettingsOpen = false;
+        });
+        IsSettingsOpen = true;
+    }
 
     private bool CanStartScan => !IsScanning;
 
@@ -76,7 +96,7 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
 
         try
         {
-            var request = new ScanRequest { Targets = targets };
+            var request = new ScanRequest { Targets = targets, Settings = Settings };
             var progress = new Progress<int>(_ => ScanProgress++);
 
             // The await loop resumes on Avalonia's UI thread (no ConfigureAwait(false)
