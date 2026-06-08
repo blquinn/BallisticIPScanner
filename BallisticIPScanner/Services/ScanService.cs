@@ -42,7 +42,8 @@ public sealed class ScanService : IScanService
 
     public async IAsyncEnumerable<HostResult> ScanAsync(
         ScanRequest request,
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken ct,
+        IProgress<int>? progress = null)
     {
         // Hosts are probed concurrently; finished (reachable) hosts are pushed onto a
         // channel so they stream out in completion order rather than range order.
@@ -56,7 +57,7 @@ public sealed class ScanService : IScanService
             try
             {
                 var hostTasks = request.Targets
-                    .Select(ip => ScanHostAsync(ip, channel.Writer, ct));
+                    .Select(ip => ScanHostAsync(ip, channel.Writer, progress, ct));
                 await Task.WhenAll(hostTasks).ConfigureAwait(false);
             }
             finally
@@ -80,7 +81,7 @@ public sealed class ScanService : IScanService
         }
     }
 
-    private async Task ScanHostAsync(IPAddress ip, ChannelWriter<HostResult> writer, CancellationToken ct)
+    private async Task ScanHostAsync(IPAddress ip, ChannelWriter<HostResult> writer, IProgress<int>? progress, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
 
@@ -99,7 +100,10 @@ public sealed class ScanService : IScanService
         // Reachable if it answered a ping OR exposed at least one open port.
         bool alive = pingMs.HasValue || openPorts.Length > 0;
         if (!alive)
+        {
+            progress?.Report(1);
             return; // dead hosts are not reported
+        }
 
         var hostName = await ReverseDnsAsync(ip, ct).ConfigureAwait(false);
 
@@ -113,6 +117,7 @@ public sealed class ScanService : IScanService
         };
 
         await writer.WriteAsync(result, ct).ConfigureAwait(false);
+        progress?.Report(1);
     }
 
     private async Task<long?> PingAsync(IPAddress ip, CancellationToken ct)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using BallisticIPScanner.Models;
@@ -12,5 +13,5 @@ namespace BallisticIPScanner.Services;
 /// </summary>
 public interface IScanService
 {
-    IAsyncEnumerable<HostResult> ScanAsync(ScanRequest request, CancellationToken ct);
+    IAsyncEnumerable<HostResult> ScanAsync(ScanRequest request, CancellationToken ct, IProgress<int>? progress = null);
 }
