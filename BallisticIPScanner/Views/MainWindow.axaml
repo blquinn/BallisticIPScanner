@@ -4,23 +4,61 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-        Width="800" Height="600" MinWidth="400" MinHeight="300"
+        Width="900" Height="600" MinWidth="500" MinHeight="300"
         x:Class="BallisticIPScanner.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
         Title="BallisticIPScanner">
 
     <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
         <vm:MainWindowViewModel/>
     </Design.DataContext>
 
-    <StackPanel Spacing="8">
-        <TextBlock Text="{Binding Greeting}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        <Button Click="Button_OnClick">
-            <Label>Fudge</Label>
-        </Button>
-    </StackPanel>
+    <DockPanel Margin="12">
+
+        <!-- Input row -->
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+            <TextBox Grid.Column="0"
+                     Text="{Binding Range}"
+                     PlaceholderText="CIDR (192.168.1.0/24) or range (192.168.1.1-192.168.1.254)"
+                     VerticalContentAlignment="Center"/>
+            <Button Grid.Column="1"
+                    Content="Scan"
+                    Margin="8,0,0,0"
+                    Command="{Binding StartScanCommand}"/>
+            <Button Grid.Column="2"
+                    Content="Cancel"
+                    Margin="8,0,0,0"
+                    Command="{Binding CancelScanCommand}"/>
+        </Grid>
+
+        <!-- Status / progress row -->
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+            <TextBlock Grid.Column="0"
+                       Text="{Binding StatusMessage}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"/>
+            <ProgressBar Grid.Column="1"
+                         Width="160"
+                         IsIndeterminate="True"
+                         IsVisible="{Binding IsScanning}"/>
+        </Grid>
+
+        <!-- Results -->
+        <DataGrid ItemsSource="{Binding Results}"
+                  IsReadOnly="True"
+                  CanUserSortColumns="True"
+                  CanUserResizeColumns="True"
+                  GridLinesVisibility="Horizontal"
+                  AutoGenerateColumns="False">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="IP Address" Binding="{Binding IpDisplay}" Width="160"/>
+                <DataGridTextColumn Header="Hostname" Binding="{Binding HostName}" Width="2*"/>
+                <DataGridTextColumn Header="Ping (ms)" Binding="{Binding PingMs}" Width="100"/>
+                <DataGridTextColumn Header="Open Ports" Binding="{Binding OpenPorts}" Width="3*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+    </DockPanel>
 
 </Window>
