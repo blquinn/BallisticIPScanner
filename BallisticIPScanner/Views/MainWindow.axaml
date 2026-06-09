@@ -18,6 +18,15 @@
         <vm:MainWindowViewModel/>
     </Design.DataContext>
 
+    <Window.Styles>
+        <!-- Center the sort icon in the narrow status column header. DataGridTemplateColumn
+             has no HeaderStyle property in Avalonia, so we target it by position. -->
+        <Style Selector="DataGridColumnHeader:nth-child(1) /template/ PathIcon">
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0"/>
+        </Style>
+    </Window.Styles>
+
     <Grid>
 
         <!-- Main content — pointer events naturally blocked by the overlay when it's visible -->
@@ -72,7 +81,8 @@
 
             <!-- Results -->
             <DataGrid x:Name="ResultsGrid"
-                      ItemsSource="{Binding Results}"
+                      x:CompileBindings="False"
+                      ItemsSource="{Binding ResultsView}"
                       IsReadOnly="True"
                       SelectionMode="Extended"
                       CanUserSortColumns="True"
@@ -86,7 +96,7 @@
                     </ContextMenu>
                 </DataGrid.ContextMenu>
                 <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="" Width="28" CanUserSort="False" CanUserResize="False">
+                    <DataGridTemplateColumn Header="" Width="36" CanUserResize="False" SortMemberPath="Status">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="models:HostResult">
                                 <Ellipse Width="10" Height="10"
@@ -97,10 +107,10 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="IP Address" Binding="{Binding IpDisplay}" Width="160"/>
-                    <DataGridTextColumn Header="Hostname" Binding="{Binding HostName}" Width="2*"/>
-                    <DataGridTextColumn Header="Ping (ms)" Binding="{Binding PingMs}" Width="100"/>
-                    <DataGridTextColumn Header="Open Ports" Binding="{Binding OpenPorts}" Width="3*"/>
+                    <DataGridTextColumn Header="IP Address" Binding="{Binding IpDisplay}" Width="160" SortMemberPath="IpSortKey"/>
+                    <DataGridTextColumn Header="Hostname" Binding="{Binding HostName}" Width="2*" SortMemberPath="HostNameSortKey"/>
+                    <DataGridTextColumn Header="Ping (ms)" Binding="{Binding PingMs}" Width="100" SortMemberPath="PingMsSortKey"/>
+                    <DataGridTextColumn Header="Open Ports" Binding="{Binding OpenPorts}" Width="3*" SortMemberPath="OpenPorts"/>
                 </DataGrid.Columns>
             </DataGrid>
 

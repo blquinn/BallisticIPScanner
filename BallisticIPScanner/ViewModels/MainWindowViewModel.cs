@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
@@ -7,6 +8,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Collections;
 using Avalonia.Threading;
 using BallisticIPScanner.Models;
 using BallisticIPScanner.Services;
@@ -15,8 +17,9 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BallisticIPScanner.ViewModels;
 
-public partial class MainWindowViewModel(IScanService scanService) : ViewModelBase
+public partial class MainWindowViewModel : ViewModelBase
 {
+    private readonly IScanService _scanService;
     private CancellationTokenSource? _cts;
     private readonly Stopwatch _stopwatch = new();
     private DispatcherTimer? _timer;
@@ -25,50 +28,65 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
     {
     }
 
-    // Constructor injection keeps the engine swappable (e.g. a future raw-packet engine).
+    private MainWindowViewModel(IScanService scanService)
+    {
+        _scanService = scanService;
+        _results = [];
+        ResultsView = new DataGridCollectionView(_results);
+        ResultsView.SortDescriptions.Add(DataGridSortDescription.FromPath(nameof(HostResult.Status),
+            ListSortDirection.Descending));
+        ResultsView.SortDescriptions.Add(DataGridSortDescription.FromPath(nameof(HostResult.IpSortKey),
+            ListSortDirection.Ascending));
 
-    private static readonly (string Range, string Hint) _detected = DetectLocal();
+        ResultsView.Filter = FilterAliveHosts;
+    }
 
-    [ObservableProperty]
-    public partial string Range { get; set; } = _detected.Range;
+    private static readonly (string Range, string Hint) Detected = DetectLocal();
+
+    [ObservableProperty] public partial string Range { get; set; } = Detected.Range;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartScanCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelScanCommand))]
     public partial bool IsScanning { get; set; }
 
-    [ObservableProperty]
-    public partial string? StatusMessage { get; set; } = _detected.Hint;
+    [ObservableProperty] public partial string? StatusMessage { get; set; } = Detected.Hint;
 
-    [ObservableProperty]
-    public partial string ElapsedTime { get; set; } = "";
+    [ObservableProperty] public partial string ElapsedTime { get; set; } = "";
 
-    [ObservableProperty]
-    public partial int ScanTotal { get; set; }
+    [ObservableProperty] public partial int ScanTotal { get; set; }
 
-    [ObservableProperty]
-    public partial int ScanProgress { get; set; }
+    [ObservableProperty] public partial int ScanProgress { get; set; }
 
-    public ObservableCollection<HostResult> Results { get; } = [];
+    private readonly ObservableCollection<HostResult> _results;
+    public DataGridCollectionView ResultsView { get; }
 
     /// <summary>Current scan settings; updated whenever the user saves the Settings panel.</summary>
-    public ScanSettings Settings { get; set; } = new();
+    private ScanSettings Settings { get; set; } = new();
 
-    [ObservableProperty]
-    public partial bool IsSettingsOpen { get; set; }
+    [ObservableProperty] public partial bool IsSettingsOpen { get; set; }
 
-    [ObservableProperty]
-    public partial SettingsWindowViewModel? SettingsVm { get; set; }
+    [ObservableProperty] public partial SettingsWindowViewModel? SettingsVm { get; set; }
 
     [RelayCommand]
     private void OpenSettings()
     {
         SettingsVm = new SettingsWindowViewModel(Settings, result =>
         {
-            if (result is not null) Settings = result;
+            if (result is not null)
+            {
+                UpdateResultsForSettings(result);
+            }
+
             IsSettingsOpen = false;
         });
         IsSettingsOpen = true;
+    }
+
+    private void UpdateResultsForSettings(ScanSettings newSettings)
+    {
+        Settings = newSettings;
+        ResultsView.Filter = Settings.ShowFailedHosts ? FilterNone : FilterAliveHosts;
     }
 
     private bool CanStartScan => !IsScanning;
@@ -82,7 +100,7 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
             return;
         }
 
-        Results.Clear();
+        _results.Clear();
         ScanTotal = targets.Count;
         ScanProgress = 0;
         StatusMessage = $"Scanning {targets.Count:N0} address(es)…";
@@ -102,19 +120,19 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
             // The await loop resumes on Avalonia's UI thread (no ConfigureAwait(false)
             // here), so it's safe to mutate the bound ObservableCollection directly — the
             // background probing lives entirely inside ScanService.
-            await foreach (var host in scanService.ScanAsync(request, _cts.Token, progress))
+            await foreach (var host in _scanService.ScanAsync(request, _cts.Token, progress))
             {
-                Results.Add(host);
-                int alive = Results.Count(r => r.Status != HostStatus.Dead);
+                _results.Add(host);
+                int alive = _results.Count(r => r.Status != HostStatus.Dead);
                 StatusMessage = $"Scanning… {alive:N0} host(s) up so far.";
             }
 
-            int aliveCount = Results.Count(r => r.Status != HostStatus.Dead);
+            int aliveCount = _results.Count(r => r.Status != HostStatus.Dead);
             StatusMessage = $"Scan complete — {aliveCount:N0} host(s) up.";
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = $"Scan cancelled — {Results.Count:N0} host(s) found.";
+            StatusMessage = $"Scan cancelled — {_results.Count:N0} host(s) found.";
         }
         catch (Exception ex)
         {
@@ -150,21 +168,24 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
         {
             var (iface, unicast) = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(n => n.OperationalStatus == OperationalStatus.Up
-                         && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                            && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
                 .SelectMany(n => n.GetIPProperties().UnicastAddresses
                     .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork
-                             && !IPAddress.IsLoopback(a.Address))
+                                && !IPAddress.IsLoopback(a.Address))
                     .Select(a => (n, a)))
                 .FirstOrDefault();
 
             if (unicast is null)
+            {
                 return (fallbackRange, "No active network interface detected");
+            }
 
-            int prefix = unicast.PrefixLength;
+            var prefix = unicast.PrefixLength;
             var bytes = unicast.Address.GetAddressBytes();
-            uint mask = prefix == 0 ? 0u : 0xFFFFFFFFu << (32 - prefix);
-            uint network = (((uint)bytes[0] << 24) | ((uint)bytes[1] << 16) | ((uint)bytes[2] << 8) | bytes[3]) & mask;
-            var range = $"{(network >> 24) & 0xFF}.{(network >> 16) & 0xFF}.{(network >> 8) & 0xFF}.{network & 0xFF}/{prefix}";
+            var mask = prefix == 0 ? 0u : 0xFFFFFFFFu << (32 - prefix);
+            var network = (((uint)bytes[0] << 24) | ((uint)bytes[1] << 16) | ((uint)bytes[2] << 8) | bytes[3]) & mask;
+            var range =
+                $"{(network >> 24) & 0xFF}.{(network >> 16) & 0xFF}.{(network >> 8) & 0xFF}.{network & 0xFF}/{prefix}";
             return (range, $"Detected subnet via {iface.Name}: {range}");
         }
         catch
@@ -172,4 +193,7 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
             return (fallbackRange, "Could not detect local network interface");
         }
     }
+
+    private static bool FilterAliveHosts(object result) => (result as HostResult)!.Status != HostStatus.Dead;
+    private static bool FilterNone(object _) => true;
 }

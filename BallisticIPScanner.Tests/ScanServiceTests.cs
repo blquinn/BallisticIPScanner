@@ -81,12 +81,13 @@ public class ScanServiceTests
     }
 
     [Fact]
-    public async Task UnreachableHost_IsNotReported()
+    public async Task UnreachableHost_IsReportedAsDead()
     {
-        // 192.0.2.1 is TEST-NET-1 (RFC 5737): no ping reply, no open ports -> dead -> omitted.
+        // 192.0.2.1 is TEST-NET-1 (RFC 5737): no ping reply, no open ports -> reported as Dead.
         var result = await ScanSingleAsync(new ScanService(), IPAddress.Parse("192.0.2.1"));
 
-        Assert.Null(result);
+        Assert.NotNull(result);
+        Assert.Equal(HostStatus.Dead, result.Status);
     }
 
     [Fact]

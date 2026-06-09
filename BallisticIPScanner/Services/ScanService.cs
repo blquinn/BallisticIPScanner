@@ -86,7 +86,8 @@ public sealed class ScanService : IScanService
         // concurrency bounded regardless of how many we launch here.
         var pingTask = PingAsync(ip, settings, gate, ct);
         var portTasks = settings.Ports
-            .Select(async port => (port, open: await CheckPortAsync(ip, port, settings, gate, ct).ConfigureAwait(false)))
+            .Select(async port =>
+                (port, open: await CheckPortAsync(ip, port, settings, gate, ct).ConfigureAwait(false)))
             .ToArray();
 
         var pingMs = await pingTask.ConfigureAwait(false);
@@ -94,19 +95,16 @@ public sealed class ScanService : IScanService
 
         var openPorts = portResults.Where(r => r.open).Select(r => r.port).ToArray();
 
-        bool alive = pingMs.HasValue || openPorts.Length > 0;
+        var alive = pingMs.HasValue || openPorts.Length > 0;
         if (!alive)
         {
             progress?.Report(1);
-            if (settings.ShowFailedHosts)
+            var dead = new HostResult
             {
-                var dead = new HostResult
-                {
-                    Ip = ip,
-                    Status = HostStatus.Dead
-                };
-                await writer.WriteAsync(dead, ct).ConfigureAwait(false);
-            }
+                Ip = ip,
+                Status = HostStatus.Dead
+            };
+            await writer.WriteAsync(dead, ct).ConfigureAwait(false);
             return;
         }
 
