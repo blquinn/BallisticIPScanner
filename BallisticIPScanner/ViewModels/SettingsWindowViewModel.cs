@@ -26,6 +26,9 @@ public partial class SettingsWindowViewModel(ScanSettings current, Action<ScanSe
     public partial string PortsText { get; set; } = PortRangeParser.Format(current.Ports);
 
     [ObservableProperty]
+    public partial bool ShowFailedHosts { get; set; } = current.ShowFailedHosts;
+
+    [ObservableProperty]
     public partial string? ValidationMessage { get; set; }
 
     [RelayCommand]
@@ -79,7 +82,8 @@ public partial class SettingsWindowViewModel(ScanSettings current, Action<ScanSe
             MaxConcurrency = concurrency,
             PingTimeoutMs = pingTimeout,
             PortTimeoutMs = portTimeout,
-            Ports = ports
+            Ports = ports,
+            ShowFailedHosts = ShowFailedHosts
         };
         return true;
     }

@@ -29,4 +29,7 @@ public sealed class ScanSettings
 
     /// <summary>Ports to probe on each host. Empty list = no port scan (ping/DNS only).</summary>
     public IReadOnlyList<int> Ports { get; init; } = DefaultPorts;
+
+    /// <summary>When true, hosts that fail to ping and have no open ports are included in results.</summary>
+    public bool ShowFailedHosts { get; init; } = false;
 }

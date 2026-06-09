@@ -6,8 +6,9 @@ namespace BallisticIPScanner.Models;
 public enum HostStatus
 {
     Pending,
-    Alive,
-    Dead
+    Dead,
+    AliveNoPorts,
+    AliveWithPorts
 }
 
 /// <summary>

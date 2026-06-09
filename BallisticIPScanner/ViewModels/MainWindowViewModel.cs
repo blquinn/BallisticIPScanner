@@ -105,10 +105,12 @@ public partial class MainWindowViewModel(IScanService scanService) : ViewModelBa
             await foreach (var host in scanService.ScanAsync(request, _cts.Token, progress))
             {
                 Results.Add(host);
-                StatusMessage = $"Scanning… {Results.Count:N0} host(s) up so far.";
+                int alive = Results.Count(r => r.Status != HostStatus.Dead);
+                StatusMessage = $"Scanning… {alive:N0} host(s) up so far.";
             }
 
-            StatusMessage = $"Scan complete — {Results.Count:N0} host(s) up.";
+            int aliveCount = Results.Count(r => r.Status != HostStatus.Dead);
+            StatusMessage = $"Scan complete — {aliveCount:N0} host(s) up.";
         }
         catch (OperationCanceledException)
         {

@@ -94,12 +94,20 @@ public sealed class ScanService : IScanService
 
         var openPorts = portResults.Where(r => r.open).Select(r => r.port).ToArray();
 
-        // Reachable if it answered a ping OR exposed at least one open port.
         bool alive = pingMs.HasValue || openPorts.Length > 0;
         if (!alive)
         {
             progress?.Report(1);
-            return; // dead hosts are not reported
+            if (settings.ShowFailedHosts)
+            {
+                var dead = new HostResult
+                {
+                    Ip = ip,
+                    Status = HostStatus.Dead
+                };
+                await writer.WriteAsync(dead, ct).ConfigureAwait(false);
+            }
+            return;
         }
 
         var hostName = await ReverseDnsAsync(ip, gate, ct).ConfigureAwait(false);
@@ -110,7 +118,7 @@ public sealed class ScanService : IScanService
             PingMs = pingMs,
             OpenPorts = string.Join(", ", openPorts),
             HostName = hostName,
-            Status = HostStatus.Alive
+            Status = openPorts.Length > 0 ? HostStatus.AliveWithPorts : HostStatus.AliveNoPorts
         };
 
         await writer.WriteAsync(result, ct).ConfigureAwait(false);

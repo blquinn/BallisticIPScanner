@@ -64,7 +64,7 @@ public class ScanServiceTests
             var result = await ScanSingleAsync(new ScanService(), IPAddress.Loopback);
 
             Assert.NotNull(result);
-            Assert.Equal(HostStatus.Alive, result!.Status);
+            Assert.Equal(HostStatus.AliveWithPorts, result!.Status);
 
             var openPorts = result.OpenPorts
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

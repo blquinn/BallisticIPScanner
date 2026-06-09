@@ -13,7 +13,7 @@
 
     <StackPanel Spacing="12">
 
-        <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="10">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="10">
 
             <!-- Concurrency -->
             <TextBlock Grid.Row="0" Grid.Column="0"
@@ -54,6 +54,15 @@
                         HorizontalAlignment="Left"
                         Command="{Binding ResetPortsCommand}" />
             </StackPanel>
+
+            <!-- Show failed hosts -->
+            <TextBlock Grid.Row="4" Grid.Column="0"
+                       Text="Show failed hosts:"
+                       VerticalAlignment="Center"
+                       Margin="0,0,12,0" />
+            <CheckBox Grid.Row="4" Grid.Column="1"
+                      IsChecked="{Binding ShowFailedHosts}"
+                      ToolTip.Tip="Include hosts that did not respond to ping and had no open ports" />
 
         </Grid>
 
